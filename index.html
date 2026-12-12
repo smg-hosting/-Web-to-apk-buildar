@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080711" />
+  <title>WAB APK Builder — Convert Your Website Into an Android App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Firebase Compat SDKs (Auth + Realtime Database Only) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg-main: #080711;
+      --bg-secondary: #100C1C;
+      --bg-card: #171126;
+      --bg-card-hover: #1E1633;
+      --purple-primary: #8B35FF;
+      --purple-neon: #B34BFF;
+      --pink-accent: #D946EF;
+      --text-primary: #FFFFFF;
+      --text-secondary: #B9B1CB;
+      --border: #352451;
+      --success: #22C55E;
+      --warning: #F59E0B;
+      --error: #EF4444;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --nav-height: 68px;
+      --header-height: 60px;
+      --sidebar-width: 248px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(139, 53, 255, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(217, 70, 239, 0.10), transparent 45%);
+      z-index: 0;
+    }
+
+    a { color: var(--purple-neon); text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    img { max-width: 100%; display: block; }
+
+    .hidden { display: none !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-main); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    /* App Shell */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Auth Layout */
+    .auth-wrapper {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(23, 17, 38, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 20px;
+      box-shadow: 0 12px 40px rgba(8, 7, 17, 0.7), 0 0 24px rgba(139, 53, 255, 0.12);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--purple-primary), var(--pink-accent));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px rgba(139, 53, 255, 0.35);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* Top Header */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: var(--header-height);
+      background: rgba(16, 12, 28, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--purple-neon);
+      background: var(--bg-card-hover);
+    }
+
+    .notif-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: var(--pink-accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Desktop Sidebar */
+    .workspace-layout {
+      display: flex;
+      flex: 1;
+    }
+
+    .desktop-sidebar {
+      display: none;
+    }
+
+    .main-content {
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 14px calc(var(--nav-height) + var(--safe-bottom) + 24px);
+    }
+
+    /* Bottom Navigation (Mobile Primary) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      height: calc(var(--nav-height) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(16, 12, 28, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 2px;
+      transition: color 0.2s;
+    }
+
+    .nav-item.active {
+      color: var(--purple-neon);
+    }
+
+    .nav-item-create .nav-create-pill {
+      width: 40px;
+      height: 28px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--purple-primary), var(--pink-accent));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 14px rgba(139, 53, 255, 0.4);
+    }
+
+    /* Cards & Surfaces */
+    .card {
+      background: rgba(23, 17, 38, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin: 16px 0 10px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-purple {
+      background: rgba(139, 53, 255, 0.16);
+      color: var(--purple-neon);
+      border-color: rgba(179, 75, 255, 0.35);
+    }
+
+    .badge-success {
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--success);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .badge-warning {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--warning);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .badge-error {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--error);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .badge-muted {
+      background: rgba(185, 177, 203, 0.1);
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.2s, border-color 0.2s, background 0.2s;
+      text-align: center;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple-primary), var(--pink-accent));
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(139, 53, 255, 0.3);
+    }
+
+    .btn-secondary {
+      background: var(--bg-secondary);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--purple-neon);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: var(--error);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+
+    .btn-block { width: 100%; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-row .btn { flex: 1; min-width: 130px; }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .label-hint {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .form-control {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-control:focus {
+      border-color: var(--purple-neon);
+      box-shadow: 0 0 0 3px rgba(139, 53, 255, 0.18);
+    }
+
+    .form-control:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    textarea.form-control {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .input-toggle-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .field-error {
+      font-size: 12px;
+      color: var(--error);
+      margin-top: 4px;
+    }
+
+    /* Checkboxes & Switches */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toggle-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #281c40;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 2px;
+      top: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: linear-gradient(135deg, var(--purple-primary), var(--pink-accent));
+      border-color: transparent;
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    /* Grids */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .methods-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .method-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .method-card.active-method {
+      border-color: rgba(139, 53, 255, 0.55);
+      background: linear-gradient(135deg, rgba(139, 53, 255, 0.14), rgba(217, 70, 239, 0.06));
+    }
+
+    .method-card.disabled-method {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    /* 4-Step Progress Indicator */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .step-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .step-item.active {
+      background: linear-gradient(135deg, rgba(139, 53, 255, 0.26), rgba(217, 70, 239, 0.14));
+      border-color: var(--purple-neon);
+      color: #fff;
+    }
+
+    .step-item.done {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: var(--success);
+    }
+
+    .step-num {
+      display: block;
+      font-size: 10px;
+      opacity: 0.85;
+    }
+
+    /* Expandable Accordion */
+    .accordion-header {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .accordion-body {
+      margin-top: 14px;
+    }
+
+    /* Project Item */
+    .project-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .project-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .app-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple-primary), var(--pink-accent));
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .app-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Phone Live Preview */
+    .customize-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .phone-frame {
+      width: 240px;
+      height: 440px;
+      margin: 0 auto;
+      border-radius: 30px;
+      border: 4px solid #2D2145;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .phone-status-bar {
+      height: 24px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .phone-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-nav-bar {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+    }
+
+    .phone-nav-pill {
+      width: 64px;
+      height: 4px;
+      border-radius: 99px;
+      background: currentColor;
+      opacity: 0.7;
+    }
+
+    /* Color Picker Row */
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .color-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .color-box input[type="color"] {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-secondary);
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      background: rgba(139, 53, 255, 0.12);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--purple-neon);
+    }
+
+    /* Alert Banner */
+    .alert {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid transparent;
+    }
+
+    .alert-warning {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #FCD34D;
+    }
+
+    .alert-error {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #FCA5A5;
+    }
+
+    .alert-success {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #86EFAC;
+    }
+
+    .alert-info {
+      background: rgba(139, 53, 255, 0.14);
+      border-color: rgba(179, 75, 255, 0.35);
+      color: #E9D5FF;
+    }
+
+    /* Logs Terminal */
+    .log-box {
+      background: #05040A;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #D8B4FE;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(8, 7, 17, 0.8);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(92vw, 380px);
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--purple-neon);
+      color: var(--text-primary);
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      pointer-events: auto;
+    }
+
+    /* Desktop Media Query */
+    @media (min-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+      .methods-grid { grid-template-columns: repeat(3, 1fr); }
+      .customize-grid { grid-template-columns: 1.3fr 0.7fr; align-items: start; }
+    }
+
+    @media (min-width: 960px) {
+      .bottom-nav { display: none; }
+      .desktop-sidebar {
+        display: flex;
+        flex-direction: column;
+        width: var(--sidebar-width);
+        background: rgba(16, 12, 28, 0.92);
+        border-right: 1px solid var(--border);
+        padding: 16px 12px;
+        gap: 6px;
+        position: sticky;
+        top: var(--header-height);
+        height: calc(100dvh - var(--header-height));
+      }
+      .sidebar-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: left;
+      }
+      .sidebar-btn:hover {
+        background: var(--bg-card);
+        color: var(--text-primary);
+      }
+      .sidebar-btn.active {
+        background: linear-gradient(135deg, rgba(139, 53, 255, 0.22), rgba(217, 70, 239, 0.1));
+        border-color: rgba(179, 75, 255, 0.4);
+        color: #fff;
+      }
+      .main-content { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION SCREEN -->
+  <section id="authSection" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-lockup" style="margin-bottom: 18px;">
+        <div class="brand-icon">W</div>
+        <div>
+          <div class="brand-title">WAB APK Builder</div>
+          <div class="brand-sub">Convert Your Website Into an Android App</div>
+        </div>
+      </div>
+
+      <div id="authAlert" class="alert alert-error hidden"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm">
+        <h2 style="margin: 0 0 4px; font-size: 20px;">Welcome Back</h2>
+        <p style="margin: 0 0 16px; color: var(--text-secondary); font-size: 13px;">Sign in to manage your Android app builds.</p>
+
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">Email Address</label>
+          <input id="loginEmail" type="email" class="form-control" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Password</label>
+          <div class="input-wrap">
+            <input id="loginPassword" type="password" class="form-control" placeholder="Enter your password" required autocomplete="current-password" />
+            <button type="button" class="input-toggle-btn" data-toggle-pw="loginPassword" aria-label="Show password">
+              <i data-lucide="eye" style="width:18px;height:18px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:13px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="rememberMe" type="checkbox" checked /> Remember Me
+          </label>
+          <button type="button" id="showForgotBtn" style="background:none;border:none;color:var(--purple-neon);cursor:pointer;font-size:13px;padding:0;">Forgot Password?</button>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">Sign In</button>
+        <p style="text-align:center;margin:16px 0 0;font-size:13px;color:var(--text-secondary);">
+          Don't have an account? <button type="button" id="showRegisterBtn" style="background:none;border:none;color:var(--purple-neon);cursor:pointer;font-weight:600;padding:0;">Create Account</button>
+        </p>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="hidden">
+        <h2 style="margin: 0 0 4px; font-size: 20px;">Create Account</h2>
+        <p style="margin: 0 0 16px; color: var(--text-secondary); font-size: 13px;">Start converting your website into a signed APK.</p>
+
+        <div class="form-group">
+          <label class="form-label" for="regFullName">Full Name</label>
+          <input id="regFullName" type="text" class="form-control" placeholder="Your full name" required maxlength="60" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regUsername">Username <span class="label-hint">Letters, numbers, _</span></label>
+          <input id="regUsername" type="text" class="form-control" placeholder="e.g. rahim_dev" required minlength="3" maxlength="24" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regEmail">Email Address</label>
+          <input id="regEmail" type="email" class="form-control" placeholder="you@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regPassword">Password <span class="label-hint">Min 6 characters</span></label>
+          <div class="input-wrap">
+            <input id="regPassword" type="password" class="form-control" placeholder="Create password" required minlength="6" />
+            <button type="button" class="input-toggle-btn" data-toggle-pw="regPassword" aria-label="Show password">
+              <i data-lucide="eye" style="width:18px;height:18px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regConfirmPassword">Confirm Password</label>
+          <input id="regConfirmPassword" type="password" class="form-control" placeholder="Re-enter password" required minlength="6" />
+        </div>
+
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text-secondary);margin-bottom:16px;cursor:pointer;">
+          <input id="regTerms" type="checkbox" required style="margin-top:3px;" />
+          <span>I agree to the Terms &amp; Conditions and confirm I will only convert websites I own or have authorization to distribute.</span>
+        </label>
+
+        <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-block">Create Account</button>
+        <p style="text-align:center;margin:16px 0 0;font-size:13px;color:var(--text-secondary);">
+          Already registered? <button type="button" id="showLoginFromRegBtn" style="background:none;border:none;color:var(--purple-neon);cursor:pointer;font-weight:600;padding:0;">Sign In</button>
+        </p>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgotForm" class="hidden">
+        <h2 style="margin: 0 0 4px; font-size: 20px;">Reset Password</h2>
+        <p style="margin: 0 0 16px; color: var(--text-secondary); font-size: 13px;">Enter your email to receive a password reset link.</p>
+
+        <div class="form-group">
+          <label class="form-label" for="forgotEmail">Email Address</label>
+          <input id="forgotEmail" type="email" class="form-control" placeholder="you@example.com" required />
+        </div>
+
+        <button type="submit" id="forgotSubmitBtn" class="btn btn-primary btn-block">Send Reset Link</button>
+        <p style="text-align:center;margin:16px 0 0;font-size:13px;">
+          <button type="button" id="showLoginFromForgotBtn" style="background:none;border:none;color:var(--purple-neon);cursor:pointer;font-weight:600;padding:0;">Back to Sign In</button>
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="top-header">
+      <div class="brand-lockup" style="cursor:pointer;" onclick="navigateTo('dashboard')">
+        <div class="brand-icon">W</div>
+        <div>
+          <div class="brand-title">WAB APK Builder</div>
+          <div class="brand-sub" id="headerWorkerStatus">Checking worker...</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-btn" onclick="navigateTo('support')" aria-label="Help & Support" title="Help & Support">
+          <i data-lucide="help-circle" style="width:18px;height:18px;"></i>
+        </button>
+        <button class="icon-btn" onclick="navigateTo('notifications')" aria-label="Notifications" title="Notifications">
+          <i data-lucide="bell" style="width:18px;height:18px;"></i>
+          <span id="notifBadge" class="notif-badge hidden">0</span>
+        </button>
+        <button class="icon-btn" onclick="navigateTo('profile')" aria-label="Profile" title="Profile">
+          <i data-lucide="user" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace-layout">
+      <!-- Desktop Sidebar -->
+      <aside class="desktop-sidebar" aria-label="Main navigation">
+        <button class="sidebar-btn active" data-nav="dashboard" onclick="navigateTo('dashboard')">
+          <i data-lucide="home" style="width:18px;height:18px;"></i> Home
+        </button>
+        <button class="sidebar-btn" data-nav="projects" onclick="navigateTo('projects')">
+          <i data-lucide="folder-kanban" style="width:18px;height:18px;"></i> Projects
+        </button>
+        <button class="sidebar-btn" data-nav="app-details" onclick="startNewProject()">
+          <i data-lucide="plus-circle" style="width:18px;height:18px;"></i> Create App
+        </button>
+        <button class="sidebar-btn" data-nav="premium" onclick="navigateTo('premium')">
+          <i data-lucide="crown" style="width:18px;height:18px;"></i> Premium
+        </button>
+        <button class="sidebar-btn" data-nav="notifications" onclick="navigateTo('notifications')">
+          <i data-lucide="bell" style="width:18px;height:18px;"></i> Notifications
+        </button>
+        <button class="sidebar-btn" data-nav="profile" onclick="navigateTo('profile')">
+          <i data-lucide="user-cog" style="width:18px;height:18px;"></i> Profile
+        </button>
+        <button class="sidebar-btn" data-nav="support" onclick="navigateTo('support')">
+          <i data-lucide="life-buoy" style="width:18px;height:18px;"></i> Support
+        </button>
+      </aside>
+
+      <main class="main-content">
+        <!-- Email Verification Banner -->
+        <div id="verifyBanner" class="alert alert-warning hidden">
+          <i data-lucide="mail-warning" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
+          <div style="flex:1;">
+            <strong>Email not verified.</strong> Please verify your email address to secure your account.
+            <button type="button" id="resendVerifyBtn" style="background:none;border:none;color:#fff;text-decoration:underline;cursor:pointer;font-weight:600;padding:0;margin-left:6px;">Resend Verification</button>
+          </div>
+        </div>
+
+        <!-- Maintenance Banner -->
+        <div id="maintenanceBanner" class="alert alert-error hidden">
+          <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
+          <div id="maintenanceText">Platform maintenance mode is active. Builds are temporarily paused.</div>
+        </div>
+
+        <!-- PAGE 01: DASHBOARD -->
+        <section id="view-dashboard" class="page-view">
+          <div class="card" style="background: linear-gradient(135deg, rgba(139, 53, 255, 0.2), rgba(23, 17, 38, 0.92)); border-color: rgba(179, 75, 255, 0.4);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:12px;color:var(--text-secondary);">Welcome back,</div>
+                <h1 id="dashUserName" style="margin:2px 0 6px;font-size:20px;">Developer</h1>
+                <span id="dashMembershipBadge" class="badge badge-purple">Free Plan</span>
+              </div>
+              <button class="btn btn-primary" onclick="startNewProject()">
+                <i data-lucide="plus" style="width:18px;height:18px;"></i> Create New App
+              </button>
+            </div>
+          </div>
+
+          <div class="section-label">Available Build Methods</div>
+          <div class="methods-grid" style="margin-bottom: 16px;">
+            <div class="method-card active-method" onclick="startNewProject()">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="brand-icon" style="width:40px;height:40px;"><i data-lucide="globe" style="width:20px;height:20px;"></i></div>
+                <div>
+                  <div style="font-weight:700;font-size:14px;">Website URL to APK</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">Convert live HTTPS website into Android APK</div>
+                </div>
+              </div>
+              <span class="badge badge-success">Active</span>
+            </div>
+
+            <div class="method-card disabled-method" aria-disabled="true">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="brand-icon" style="width:40px;height:40px;background:#24193B;"><i data-lucide="file-archive" style="width:20px;height:20px;"></i></div>
+                <div>
+                  <div style="font-weight:700;font-size:14px;">HTML / ZIP to APK</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">Bundle offline HTML5 packages</div>
+                </div>
+              </div>
+              <span class="badge badge-muted">Coming Soon</span>
+            </div>
+
+            <div class="method-card disabled-method" aria-disabled="true">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="brand-icon" style="width:40px;height:40px;background:#24193B;"><i data-lucide="smartphone" style="width:20px;height:20px;"></i></div>
+                <div>
+                  <div style="font-weight:700;font-size:14px;">PWA to APK</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">Convert Progressive Web Apps</div>
+                </div>
+              </div>
+              <span class="badge badge-muted">Coming Soon</span>
+            </div>
+          </div>
+
+          <div class="section-label">Build Overview</div>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Projects <i data-lucide="layers" style="width:15px;height:15px;color:var(--purple-neon);"></i></div>
+              <div class="stat-value" id="statTotalProjects">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Builds <i data-lucide="hammer" style="width:15px;height:15px;color:var(--pink-accent);"></i></div>
+              <div class="stat-value" id="statTotalBuilds">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Successful <i data-lucide="check-circle-2" style="width:15px;height:15px;color:var(--success);"></i></div>
+              <div class="stat-value" id="statSuccessBuilds" style="color:var(--success);">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Failed <i data-lucide="x-circle" style="width:15px;height:15px;color:var(--error);"></i></div>
+              <div class="stat-value" id="statFailedBuilds" style="color:var(--error);">0</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="clock" style="width:17px;height:17px;color:var(--purple-neon);"></i> Recent Projects</h2>
+              <button class="btn btn-secondary btn-sm" onclick="navigateTo('projects')">View All</button>
+            </div>
+            <div id="recentProjectsList"></div>
+          </div>
+        </section>
+
+        <!-- PAGE 02: APP DETAILS -->
+        <section id="view-app-details" class="page-view hidden">
+          <div class="stepper" data-step="1">
+            <div class="step-item active"><span class="step-num">Step 1</span>App Details</div>
+            <div class="step-item"><span class="step-num">Step 2</span>Customize</div>
+            <div class="step-item"><span class="step-num">Step 3</span>Build</div>
+            <div class="step-item"><span class="step-num">Step 4</span>Download</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="smartphone" style="width:18px;height:18px;color:var(--purple-neon);"></i> Website &amp; Basic Information</h2>
+              <span id="editingProjectBadge" class="badge badge-purple">New Project</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="appUrl">Website URL * <span class="label-hint">HTTPS Required</span></label>
+              <input id="appUrl" type="url" class="form-control" placeholder="https://example.com" required />
+              <div id="errAppUrl" class="field-error hidden"></div>
+            </div>
+
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text-secondary);margin-bottom:14px;cursor:pointer;">
+              <input id="ownerConfirm" type="checkbox" style="margin-top:3px;" />
+              <span>I confirm I own this website or have explicit permission from the owner to package it as an Android app.</span>
+            </label>
+
+            <div class="form-group">
+              <label class="form-label" for="appName">App Name * <span class="label-hint"><span id="appNameCount">0</span>/50</span></label>
+              <input id="appName" type="text" class="form-control" maxlength="50" placeholder="My Awesome App" required />
+              <div id="errAppName" class="field-error hidden"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="packageName">Package Name * <span class="label-hint">e.g. com.company.app</span></label>
+              <input id="packageName" type="text" class="form-control" placeholder="com.example.myapp" required />
+              <div id="packageLockWarning" class="label-hint hidden" style="color:var(--warning);margin-top:4px;">
+                Package Name is locked after a successful build to preserve Android app update compatibility.
+              </div>
+              <div id="errPackageName" class="field-error hidden"></div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group">
+                <label class="form-label" for="appVersion">App Version *</label>
+                <input id="appVersion" type="text" class="form-control" value="1.0.0" placeholder="1.0.0" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="versionCode">Version Code *</label>
+                <input id="versionCode" type="number" min="1" step="1" class="form-control" value="1" required />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group">
+                <label class="form-label" for="appCategory">App Category *</label>
+                <select id="appCategory" class="form-control">
+                  <option value="Business">Business</option>
+                  <option value="Education">Education</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Games">Games</option>
+                  <option value="Lifestyle">Lifestyle</option>
+                  <option value="Music">Music</option>
+                  <option value="News">News</option>
+                  <option value="Productivity">Productivity</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Social">Social</option>
+                  <option value="Tools">Tools</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="targetSdk">Target Android</label>
+                <select id="targetSdk" class="form-control">
+                  <option value="35">Android 15 (API 35)</option>
+                  <option value="34" selected>Android 14 (API 34)</option>
+                  <option value="33">Android 13 (API 33)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section B: App Permissions -->
+          <div class="card">
+            <button type="button" class="accordion-header" onclick="toggleAccordion('permBody')">
+              <span style="display:flex;align-items:center;gap:8px;"><i data-lucide="shield-check" style="width:18px;height:18px;color:var(--purple-neon);"></i> App Permissions</span>
+              <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+            </button>
+            <div id="permBody" class="accordion-body">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Internet Access <span class="badge badge-purple">Required</span></div>
+                  <div class="toggle-desc">Required for loading your website inside WebView.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permInternet" checked disabled /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Camera</div>
+                  <div class="toggle-desc">Enable only if your site captures photos or video.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permCamera" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Microphone</div>
+                  <div class="toggle-desc">Enable only for voice or audio recording features.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permMic" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Location (GPS)</div>
+                  <div class="toggle-desc">Enable only if your site requests user geolocation.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permLocation" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Notifications</div>
+                  <div class="toggle-desc">Android 13+ runtime notification permission.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permNotifications" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">File Selection</div>
+                  <div class="toggle-desc">Allow choosing files for web upload forms.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permFiles" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Media Access</div>
+                  <div class="toggle-desc">Read images/media when requested by the website.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="permMedia" /><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section C: Advanced Settings -->
+          <div class="card">
+            <button type="button" class="accordion-header" onclick="toggleAccordion('advBody')">
+              <span style="display:flex;align-items:center;gap:8px;"><i data-lucide="sliders" style="width:18px;height:18px;color:var(--purple-neon);"></i> Advanced Settings</span>
+              <i data-lucide="chevron-down" style="width:18px;height:18px;"></i>
+            </button>
+            <div id="advBody" class="accordion-body hidden">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="form-group">
+                  <label class="form-label" for="minSdk">Min Android <i data-lucide="info" title="Minimum Android OS supported by your APK" style="width:14px;height:14px;color:var(--text-secondary);"></i></label>
+                  <select id="minSdk" class="form-control">
+                    <option value="24" selected>Android 7.0 (API 24)</option>
+                    <option value="26">Android 8.0 (API 26)</option>
+                    <option value="29">Android 10 (API 29)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="advOrientation">Orientation <i data-lucide="info" title="Default screen orientation lock" style="width:14px;height:14px;color:var(--text-secondary);"></i></label>
+                  <select id="advOrientation" class="form-control">
+                    <option value="auto">Auto Rotate</option>
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                  </select>
+                </div>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Full Screen Mode <i data-lucide="info" title="Hides system bars for immersive web content" style="width:14px;height:14px;color:var(--text-secondary);"></i></div>
+                </div>
+                <label class="switch"><input type="checkbox" id="advFullScreen" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Show Status Bar <i data-lucide="info" title="Keep Android top status bar visible" style="width:14px;height:14px;color:var(--text-secondary);"></i></div>
+                </div>
+                <label class="switch"><input type="checkbox" id="advStatusBar" checked /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-title">Edge-to-Edge Navigation Bar <i data-lucide="info" title="Modern Android gesture/nav bar styling" style="width:14px;height:14px;color:var(--text-secondary);"></i></div>
+                </div>
+                <label class="switch"><input type="checkbox" id="advEdgeToEdge" checked /><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section D: App Description -->
+          <div class="card">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="appDescription">App Description <span class="label-hint"><span id="appDescCount">0</span>/300 (Optional)</span></label>
+              <textarea id="appDescription" class="form-control" maxlength="300" placeholder="Short summary of what your app does..."></textarea>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary" onclick="saveProjectDraft(false)">Save Draft</button>
+            <button type="button" class="btn btn-primary" onclick="goToCustomize()">Next: Customize</button>
+          </div>
+        </section>
+
+        <!-- PAGE 03: CUSTOMIZE -->
+        <section id="view-customize" class="page-view hidden">
+          <div class="stepper">
+            <div class="step-item done"><span class="step-num">Step 1</span>App Details</div>
+            <div class="step-item active"><span class="step-num">Step 2</span>Customize</div>
+            <div class="step-item"><span class="step-num">Step 3</span>Build</div>
+            <div class="step-item"><span class="step-num">Step 4</span>Download</div>
+          </div>
+
+          <div class="customize-grid">
+            <div>
+              <!-- App Icon -->
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><i data-lucide="image" style="width:18px;height:18px;color:var(--purple-neon);"></i> App Icon (PNG / JPEG)</h2>
+                </div>
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                  <div id="customIconPreview" class="app-avatar" style="width:64px;height:64px;border-radius:16px;font-size:22px;">W</div>
+                  <div style="flex:1;min-width:180px;">
+                    <input type="file" id="iconFileInput" accept="image/png,image/jpeg" class="hidden" />
+                    <div class="btn-row">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('iconFileInput').click()">Upload / Replace</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="removeAppIcon()">Remove</button>
+                    </div>
+                    <div class="label-hint" style="margin-top:6px;">Recommended 512×512 PNG/JPEG (max 512KB). Adaptive launcher icons generated at build time.</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Splash Screen -->
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><i data-lucide="sparkles" style="width:18px;height:18px;color:var(--purple-neon);"></i> Splash Screen</h2>
+                </div>
+                <div class="toggle-row">
+                  <div class="toggle-info">
+                    <div class="toggle-title">Show App Logo on Splash</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="splashShowLogo" checked onchange="updateLivePreview()" /><span class="slider"></span></label>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <div class="color-box">
+                    <input type="color" id="splashBgColor" value="#080711" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Splash BG</div><div id="lblSplashBg" class="label-hint">#080711</div></div>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="splashDuration">Duration (sec)</label>
+                    <select id="splashDuration" class="form-control">
+                      <option value="1">1 Second</option>
+                      <option value="2" selected>2 Seconds</option>
+                      <option value="3">3 Seconds</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Theme & Brand Colors -->
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><i data-lucide="palette" style="width:18px;height:18px;color:var(--purple-neon);"></i> Theme &amp; Brand Colors</h2>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="appThemeMode">App Theme</label>
+                  <select id="appThemeMode" class="form-control" onchange="updateLivePreview()">
+                    <option value="dark">Dark Theme</option>
+                    <option value="light">Light Theme</option>
+                    <option value="system">System Default</option>
+                  </select>
+                </div>
+                <div class="color-grid">
+                  <div class="color-box">
+                    <input type="color" id="colorPrimary" value="#8B35FF" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Primary</div><div id="lblColorPrimary" class="label-hint">#8B35FF</div></div>
+                  </div>
+                  <div class="color-box">
+                    <input type="color" id="colorSecondary" value="#D946EF" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Secondary</div><div id="lblColorSecondary" class="label-hint">#D946EF</div></div>
+                  </div>
+                  <div class="color-box">
+                    <input type="color" id="colorBg" value="#080711" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Background</div><div id="lblColorBg" class="label-hint">#080711</div></div>
+                  </div>
+                  <div class="color-box">
+                    <input type="color" id="colorText" value="#FFFFFF" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Text</div><div id="lblColorText" class="label-hint">#FFFFFF</div></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Status Bar & Navigation Bar -->
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><i data-lucide="panel-top" style="width:18px;height:18px;color:var(--purple-neon);"></i> Status &amp; Navigation Bar</h2>
+                </div>
+                <div class="color-grid" style="margin-bottom:10px;">
+                  <div class="color-box">
+                    <input type="color" id="statusBarColor" value="#100C1C" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Status Bar</div></div>
+                  </div>
+                  <div class="color-box">
+                    <input type="color" id="navBarColor" value="#080711" oninput="updateLivePreview()" />
+                    <div><div style="font-size:12px;font-weight:600;">Nav Bar</div></div>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <select id="statusBarIcons" class="form-control" onchange="updateLivePreview()">
+                    <option value="light">Light Status Icons</option>
+                    <option value="dark">Dark Status Icons</option>
+                  </select>
+                  <select id="navBarIcons" class="form-control" onchange="updateLivePreview()">
+                    <option value="light">Light Nav Icons</option>
+                    <option value="dark">Dark Nav Icons</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Mobile Preview -->
+            <div class="card" style="position:sticky;top:76px;">
+              <div class="card-header">
+                <h2 class="card-title"><i data-lucide="eye" style="width:17px;height:17px;color:var(--purple-neon);"></i> Live Preview</h2>
+              </div>
+              <div class="phone-frame">
+                <div id="previewStatusBar" class="phone-status-bar">
+                  <span>9:41</span>
+                  <span>5G • 100%</span>
+                </div>
+                <div id="previewScreen" class="phone-screen">
+                  <div id="previewSplashLogo" class="app-avatar" style="width:56px;height:56px;border-radius:16px;margin-bottom:12px;">W</div>
+                  <div id="previewAppName" style="font-weight:700;font-size:15px;margin-bottom:4px;">My App</div>
+                  <div id="previewUrlText" style="font-size:11px;opacity:0.75;word-break:break-all;margin-bottom:14px;">https://example.com</div>
+                  <div id="previewLoaderPill" style="width:90px;height:4px;border-radius:99px;background:#8B35FF;"></div>
+                </div>
+                <div id="previewNavBar" class="phone-nav-bar">
+                  <div class="phone-nav-pill"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px;">
+            <button type="button" class="btn btn-secondary" onclick="navigateTo('app-details')">Back: App Details</button>
+            <button type="button" class="btn btn-secondary" onclick="saveCustomization(false)">Save Customization</button>
+            <button type="button" class="btn btn-primary" onclick="goToBuildCenter()">Next: Build</button>
+          </div>
+        </section>
+
+        <!-- PAGE 04: BUILD CENTER -->
+        <section id="view-build" class="page-view hidden">
+          <div class="stepper">
+            <div class="step-item done"><span class="step-num">Step 1</span>App Details</div>
+            <div class="step-item done"><span class="step-num">Step 2</span>Customize</div>
+            <div class="step-item active"><span class="step-num">Step 3</span>Build</div>
+            <div class="step-item"><span class="step-num">Step 4</span>Download</div>
+          </div>
+
+          <div id="workerOfflineAlert" class="alert alert-warning hidden">
+            <i data-lucide="server-off" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
+            <div><strong>Build Worker Offline:</strong> The Android Gradle build runner is currently offline. You can queue your build now, and it will start automatically once the worker comes online.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="clipboard-check" style="width:18px;height:18px;color:var(--purple-neon);"></i> Build Summary</h2>
+              <span class="badge badge-purple">Output: Signed APK</span>
+            </div>
+            <div id="buildSummaryContent" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;font-size:13px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="key-round" style="width:18px;height:18px;color:var(--purple-neon);"></i> Signing Method</h2>
+            </div>
+
+            <div class="toggle-row" style="cursor:pointer;" onclick="selectSigningMethod('system')">
+              <div class="toggle-info">
+                <div class="toggle-title">Method 01 — System Keystore <span class="badge badge-success">Recommended</span></div>
+                <div class="toggle-desc">Automatically generated &amp; reused across future updates of this app.</div>
+              </div>
+              <input type="radio" name="signingMethod" id="signSystem" value="system" checked />
+            </div>
+
+            <div class="toggle-row" style="cursor:pointer;" onclick="selectSigningMethod('custom')">
+              <div class="toggle-info">
+                <div class="toggle-title">Method 02 — Custom Keystore</div>
+                <div class="toggle-desc">Use your own .jks / .keystore file. Passwords are never saved to database.</div>
+              </div>
+              <input type="radio" name="signingMethod" id="signCustom" value="custom" />
+            </div>
+
+            <div id="customKeystoreFields" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+              <div class="form-group">
+                <label class="form-label" for="keystoreFile">Upload Keystore (.jks / .keystore)</label>
+                <input id="keystoreFile" type="file" accept=".jks,.keystore" class="form-control" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="form-group">
+                  <label class="form-label" for="keystoreAlias">Key Alias</label>
+                  <input id="keystoreAlias" type="text" class="form-control" placeholder="my-key-alias" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="keystorePass">Keystore Password</label>
+                  <input id="keystorePass" type="password" class="form-control" placeholder="••••••••" autocomplete="off" />
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="keyPass">Key Password</label>
+                <input id="keyPass" type="password" class="form-control" placeholder="••••••••" autocomplete="off" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer;">
+              <input id="buildConfirmCheck" type="checkbox" style="margin-top:3px;" />
+              <span>I confirm the App Details, Permissions, and Signing Method are correct and ready to queue for Android APK compilation.</span>
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" onclick="navigateTo('customize')">Back: Customize</button>
+              <button type="button" id="startBuildBtn" class="btn btn-primary" onclick="startApkBuild()">
+                <i data-lucide="rocket" style="width:18px;height:18px;"></i> Start APK Build
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Queue & Build Status -->
+          <div id="activeBuildCard" class="card hidden">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="activity" style="width:18px;height:18px;color:var(--purple-neon);"></i> Active Build Status</h2>
+              <span id="activeBuildBadge" class="badge badge-warning">Waiting</span>
+            </div>
+            <div id="activeBuildMeta" style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;"></div>
+            <div class="btn-row" style="margin-bottom:12px;">
+              <button type="button" id="cancelBuildBtn" class="btn btn-danger btn-sm hidden" onclick="cancelActiveBuild()">Cancel Build</button>
+              <button type="button" id="retryBuildBtn" class="btn btn-secondary btn-sm hidden" onclick="retryActiveBuild()">Retry Build</button>
+              <button type="button" id="goDownloadBtn" class="btn btn-primary btn-sm hidden" onclick="navigateTo('download')">Go to Download</button>
+            </div>
+            <div class="section-label" style="margin-top:8px;">Build Logs</div>
+            <div id="activeBuildLogs" class="log-box">Waiting for build runner output...</div>
+          </div>
+        </section>
+
+        <!-- PAGE 05: DOWNLOAD -->
+        <section id="view-download" class="page-view hidden">
+          <div class="stepper">
+            <div class="step-item done"><span class="step-num">Step 1</span>App Details</div>
+            <div class="step-item done"><span class="step-num">Step 2</span>Customize</div>
+            <div class="step-item done"><span class="step-num">Step 3</span>Build</div>
+            <div class="step-item active"><span class="step-num">Step 4</span>Download</div>
+          </div>
+
+          <div id="downloadContainer" class="card"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="history" style="width:18px;height:18px;color:var(--purple-neon);"></i> Build History</h2>
+            </div>
+            <div id="projectBuildHistoryList"></div>
+          </div>
+        </section>
+
+        <!-- MY PROJECTS -->
+        <section id="view-projects" class="page-view hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="folder-kanban" style="width:18px;height:18px;color:var(--purple-neon);"></i> My Projects</h2>
+              <button class="btn btn-primary btn-sm" onclick="startNewProject()">+ New App</button>
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <input id="projectSearchInput" type="search" class="form-control" placeholder="Search by app name or package..." oninput="renderProjectsPage()" />
+            </div>
+            <div id="allProjectsList"></div>
+          </div>
+        </section>
+
+        <!-- PREMIUM & MEMBERSHIP -->
+        <section id="view-premium" class="page-view hidden">
+          <div class="alert alert-info">
+            <i data-lucide="info" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
+            <div>Online payment gateway is not connected in v1.0. Free users can build signed APKs without any forced upgrade. Contact Support to request manual Premium activation.</div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+            <div class="card">
+              <span class="badge badge-muted" style="margin-bottom:10px;">Current / Free</span>
+              <h2 style="margin:0 0 6px;">Free Plan</h2>
+              <div style="font-size:24px;font-weight:800;margin-bottom:12px;">$0 <span style="font-size:13px;font-weight:400;color:var(--text-secondary);">/ forever</span></div>
+              <ul style="padding-left:18px;color:var(--text-secondary);font-size:13px;line-height:1.8;">
+                <li>Website URL to Signed APK</li>
+                <li>App Icon, Splash &amp; Theme Customization</li>
+                <li>Standard FIFO Build Queue</li>
+                <li>System &amp; Custom Keystore</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-color:var(--purple-neon);background:linear-gradient(135deg, rgba(139, 53, 255, 0.16), rgba(23, 17, 38, 0.94));">
+              <span class="badge badge-purple" style="margin-bottom:10px;">Priority</span>
+              <h2 style="margin:0 0 6px;">Premium Plan</h2>
+              <div id="premiumPriceDisplay" style="font-size:24px;font-weight:800;margin-bottom:12px;">Configured by Admin</div>
+              <ul style="padding-left:18px;color:var(--text-secondary);font-size:13px;line-height:1.8;margin-bottom:16px;">
+                <li>Priority Build Queue Slots</li>
+                <li>Higher Daily Build Limits</li>
+                <li>Extended Project Management</li>
+                <li>Priority Support</li>
+              </ul>
+              <button class="btn btn-primary btn-block" onclick="navigateTo('support')">Request Premium via Support</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- NOTIFICATIONS -->
+        <section id="view-notifications" class="page-view hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="bell" style="width:18px;height:18px;color:var(--purple-neon);"></i> Notification Center</h2>
+              <button class="btn btn-secondary btn-sm" onclick="markAllNotificationsRead()">Mark All Read</button>
+            </div>
+            <div id="notificationsList"></div>
+          </div>
+        </section>
+
+        <!-- USER PROFILE -->
+        <section id="view-profile" class="page-view hidden">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px;">
+              <div id="profileAvatar" class="app-avatar" style="width:60px;height:60px;border-radius:18px;font-size:22px;">U</div>
+              <div style="flex:1;min-width:180px;">
+                <h2 id="profileDisplayName" style="margin:0 0 2px;font-size:18px;">User</h2>
+                <div id="profileUsername" style="font-size:13px;color:var(--text-secondary);">@username</div>
+                <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
+                  <span id="profilePlanBadge" class="badge badge-purple">Free</span>
+                  <span id="profileJoinedBadge" class="badge badge-muted">Joined: —</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profileFullNameInput">Edit Full Name</label>
+              <div style="display:flex;gap:8px;">
+                <input id="profileFullNameInput" type="text" class="form-control" maxlength="60" />
+                <button class="btn btn-primary" onclick="updateProfileName()">Save</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profilePhotoInput">Change Profile Photo</label>
+              <input id="profilePhotoInput" type="file" accept="image/png,image/jpeg" class="form-control" />
+            </div>
+
+            <div class="btn-row" style="margin-top:16px;">
+              <button class="btn btn-secondary" onclick="sendPasswordResetFromProfile()">Reset Password</button>
+              <button class="btn btn-secondary" onclick="logoutUser()">Logout</button>
+              <button class="btn btn-danger" onclick="openDeleteAccountModal()">Delete Account</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- HELP & SUPPORT -->
+        <section id="view-support" class="page-view hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><i data-lucide="life-buoy" style="width:18px;height:18px;color:var(--purple-neon);"></i> Submit Support Request</h2>
+            </div>
+            <form id="supportForm">
+              <div class="form-group">
+                <label class="form-label" for="supSubject">Subject *</label>
+                <input id="supSubject" type="text" class="form-control" placeholder="e.g. Build failed at Gradle step" required maxlength="100" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="form-group">
+                  <label class="form-label" for="supCategory">Category</label>
+                  <select id="supCategory" class="form-control">
+                    <option value="Build Issue">Build Issue</option>
+                    <option value="Signing / Keystore">Signing / Keystore</option>
+                    <option value="Account / Premium">Account / Premium</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="supProject">Related Project</label>
+                  <select id="supProject" class="form-control">
+                    <option value="">None</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="supDesc">Description *</label>
+                <textarea id="supDesc" class="form-control" placeholder="Describe the issue clearly..." required maxlength="800"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Ticket</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">My Support Tickets</h2>
+            </div>
+            <div id="supportTicketsList"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Navigation (Mobile) -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="nav-item active" data-nav="dashboard" onclick="navigateTo('dashboard')">
+        <i data-lucide="home" style="width:20px;height:20px;"></i>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-nav="projects" onclick="navigateTo('projects')">
+        <i data-lucide="folder-kanban" style="width:20px;height:20px;"></i>
+        <span>Projects</span>
+      </button>
+      <button class="nav-item nav-item-create" data-nav="app-details" onclick="startNewProject()">
+        <div class="nav-create-pill"><i data-lucide="plus" style="width:18px;height:18px;"></i></div>
+        <span>Create</span>
+      </button>
+      <button class="nav-item" data-nav="premium" onclick="navigateTo('premium')">
+        <i data-lucide="crown" style="width:20px;height:20px;"></i>
+        <span>Premium</span>
+      </button>
+      <button class="nav-item" data-nav="profile" onclick="navigateTo('profile')">
+        <i data-lucide="user" style="width:20px;height:20px;"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="modalTitle" style="margin:0 0 8px;font-size:17px;">Confirm Action</h3>
+      <p id="modalBody" style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;"></p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="button" id="modalConfirmBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. FIREBASE INITIALIZATION (Auth + Realtime Database Only)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyCwkOUPeg0PDL9kNtXjg04_2uK-AfFhWYY",
+      authDomain: "talegram-bot-4ae42.firebaseapp.com",
+      databaseURL: "https://talegram-bot-4ae42-default-rtdb.firebaseio.com",
+      projectId: "talegram-bot-4ae42",
+      storageBucket: "talegram-bot-4ae42.firebasestorage.app",
+      messagingSenderId: "770346972621",
+      appId: "1:770346972621:web:b435fced63e7523d9d0084"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      user: null,
+      userProfile: null,
+      projects: {},
+      builds: {},
+      notifications: {},
+      tickets: {},
+      workerStatus: { online: false },
+      settings: {},
+      currentProjectId: null,
+      currentBuildId: null,
+      customKeystoreFile: null,
+      tempIconBase64: null,
+      listeners: []
+    };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      if (type === 'error') el.style.borderColor = 'var(--error)';
+      if (type === 'success') el.style.borderColor = 'var(--success)';
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3600);
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '—';
+      return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function statusBadge(status) {
+      const s = (status || 'draft').toLowerCase();
+      if (s === 'completed') return '<span class="badge badge-success">Completed</span>';
+      if (s === 'processing') return '<span class="badge badge-purple">Processing</span>';
+      if (s === 'waiting') return '<span class="badge badge-warning">Waiting</span>';
+      if (s === 'failed') return '<span class="badge badge-error">Failed</span>';
+      if (s === 'cancelled') return '<span class="badge badge-muted">Cancelled</span>';
+      return '<span class="badge badge-muted">Draft</span>';
+    }
+
+    // =========================================================================
+    // 3. AUTHENTICATION LOGIC
+    // =========================================================================
+    const authAlert = document.getElementById('authAlert');
+    function showAuthAlert(msg, isSuccess = false) {
+      authAlert.className = 'alert ' + (isSuccess ? 'alert-success' : 'alert-error');
+      authAlert.textContent = msg;
+      authAlert.classList.remove('hidden');
+    }
+    function clearAuthAlert() { authAlert.classList.add('hidden'); }
+
+    function switchAuthForm(formId) {
+      clearAuthAlert();
+      ['loginForm', 'registerForm', 'forgotForm'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== formId);
+      });
+    }
+
+    document.getElementById('showRegisterBtn').onclick = () => switchAuthForm('registerForm');
+    document.getElementById('showForgotBtn').onclick = () => switchAuthForm('forgotForm');
+    document.getElementById('showLoginFromRegBtn').onclick = () => switchAuthForm('loginForm');
+    document.getElementById('showLoginFromForgotBtn').onclick = () => switchAuthForm('loginForm');
+
+    document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        input.type = input.type === 'password' ? 'text' : 'password';
+      });
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const remember = document.getElementById('rememberMe').checked;
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        await auth.setPersistence(remember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (err) {
+        showAuthAlert(err.message || 'Sign in failed.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const fullName = document.getElementById('regFullName').value.trim();
+      const username = document.getElementById('regUsername').value.trim().toLowerCase();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const confirmPw = document.getElementById('regConfirmPassword').value;
+
+      if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+        return showAuthAlert('Username must be 3–24 characters using lowercase letters, numbers, or underscores.');
+      }
+      if (password !== confirmPw) {
+        return showAuthAlert('Passwords do not match.');
+      }
+
+      const btn = document.getElementById('regSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+      try {
+        // Check username availability
+        const unameSnap = await db.ref('usernames/' + username).once('value');
+        if (unameSnap.exists()) {
+          throw new Error('This username is already taken.');
+        }
+
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        await cred.user.updateProfile({ displayName: fullName });
+        await cred.user.sendEmailVerification();
+
+        const now = Date.now();
+        await db.ref('usernames/' + username).set(cred.user.uid);
+        await db.ref('users/' + cred.user.uid).set({
+          profile: {
+            fullName,
+            username,
+            email,
+            photoBase64: ''
+          },
+          membership: { plan: 'free', status: 'active' },
+          status: { account: 'active' },
+          createdAt: now
+        });
+
+        await db.ref('notifications/' + cred.user.uid).push({
+          type: 'Registration Success',
+          title: 'Welcome to WAB APK Builder',
+          message: 'Your account has been created. Please verify your email address.',
+          read: false,
+          createdAt: now
+        });
+
+        showToast('Account created! Verification email sent.', 'success');
+      } catch (err) {
+        showAuthAlert(err.message || 'Registration failed.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    });
+
+    document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const email = document.getElementById('forgotEmail').value.trim();
+      try {
+        await auth.sendPasswordResetEmail(email);
+        showAuthAlert('Password reset link sent to ' + email, true);
+      } catch (err) {
+        showAuthAlert(err.message || 'Could not send reset email.');
+      }
+    });
+
+    document.getElementById('resendVerifyBtn').addEventListener('click', async () => {
+      if (!state.user) return;
+      try {
+        await state.user.sendEmailVerification();
+        showToast('Verification email sent!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // =========================================================================
+    // 4. AUTH STATE & REALTIME LISTENERS
+    // =========================================================================
+    function detachListeners() {
+      state.listeners.forEach(({ ref, cb }) => ref.off('value', cb));
+      state.listeners = [];
+    }
+
+    function listen(path, handler) {
+      const ref = db.ref(path);
+      const cb = (snap) => handler(snap.val());
+      ref.on('value', cb);
+      state.listeners.push({ ref, cb });
+    }
+
+    auth.onAuthStateChanged(async (user) => {
+      detachListeners();
+      state.user = user;
+      if (!user) {
+        document.getElementById('authSection').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('verifyBanner').classList.toggle('hidden', user.emailVerified);
+
+      // Listen to user profile
+      listen('users/' + user.uid, (data) => {
+        state.userProfile = data || {
+          profile: { fullName: user.displayName || 'Developer', username: 'user', email: user.email },
+          membership: { plan: 'free' },
+          createdAt: Date.now()
+        };
+        renderUserProfileUI();
+        renderDashboard();
+      });
+
+      // Listen to user's projects
+      listen('projects/' + user.uid, (data) => {
+        state.projects = data || {};
+        renderDashboard();
+        renderProjectsPage();
+        populateSupportProjectSelect();
+      });
+
+      // Listen to user's build history
+      listen('buildHistory/' + user.uid, (data) => {
+        state.builds = data || {};
+        renderDashboard();
+        renderActiveBuildCard();
+        renderDownloadPage();
+      });
+
+      // Listen to notifications
+      listen('notifications/' + user.uid, (data) => {
+        state.notifications = data || {};
+        renderNotifications();
+      });
+
+      // Listen to support tickets
+      listen('support/' + user.uid, (data) => {
+        state.tickets = data || {};
+        renderSupportTickets();
+      });
+
+      // Listen to worker & platform settings
+      listen('settings', (data) => {
+        state.settings = data || {};
+        const workerOnline = Boolean(data?.worker?.online);
+        state.workerStatus = { online: workerOnline };
+        const statusEl = document.getElementById('headerWorkerStatus');
+        statusEl.textContent = workerOnline ? 'Build Worker: Online' : 'Build Worker: Offline';
+        statusEl.style.color = workerOnline ? 'var(--success)' : 'var(--warning)';
+        document.getElementById('workerOfflineAlert').classList.toggle('hidden', workerOnline);
+        document.getElementById('maintenanceBanner').classList.toggle('hidden', !data?.maintenance?.enabled);
+        if (data?.plans?.premiumPrice) {
+          document.getElementById('premiumPriceDisplay').textContent = data.plans.premiumPrice;
+        }
+      });
+
+      navigateTo('dashboard');
+    });
+
+    // =========================================================================
+    // 5. NAVIGATION
+    // =========================================================================
+    function navigateTo(viewName) {
+      document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === viewName);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    function toggleAccordion(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // 6. DASHBOARD & PROJECTS RENDERING (STRICT NO DEMO DATA)
+    // =========================================================================
+    function renderUserProfileUI() {
+      const p = state.userProfile?.profile || {};
+      const m = state.userProfile?.membership || {};
+      const name = p.fullName || state.user?.displayName || 'Developer';
+      const plan = (m.plan || 'free').toUpperCase();
+
+      document.getElementById('dashUserName').textContent = name;
+      document.getElementById('dashMembershipBadge').textContent = plan + ' Plan';
+      document.getElementById('profileDisplayName').textContent = name;
+      document.getElementById('profileUsername').textContent = '@' + (p.username || 'user') + ' • ' + (p.email || state.user?.email || '');
+      document.getElementById('profilePlanBadge').textContent = plan + ' Plan';
+      document.getElementById('profileJoinedBadge').textContent = 'Joined: ' + formatDate(state.userProfile?.createdAt);
+      document.getElementById('profileFullNameInput').value = name;
+
+      const avatar = document.getElementById('profileAvatar');
+      if (p.photoBase64) {
+        avatar.innerHTML = `<img src="${escapeHtml(p.photoBase64)}" alt="Profile" />`;
+      } else {
+        avatar.textContent = name.charAt(0).toUpperCase();
+      }
+    }
+
+    function renderDashboard() {
+      const projectEntries = Object.entries(state.projects);
+      const buildEntries = Object.values(state.builds);
+
+      const totalProjects = projectEntries.length;
+      const totalBuilds = buildEntries.length;
+      const successBuilds = buildEntries.filter(b => b.status === 'completed').length;
+      const failedBuilds = buildEntries.filter(b => b.status === 'failed').length;
+
+      document.getElementById('statTotalProjects').textContent = totalProjects;
+      document.getElementById('statTotalBuilds').textContent = totalBuilds;
+      document.getElementById('statSuccessBuilds').textContent = successBuilds;
+      document.getElementById('statFailedBuilds').textContent = failedBuilds;
+
+      const recentWrap = document.getElementById('recentProjectsList');
+      if (totalProjects === 0) {
+        recentWrap.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon"><i data-lucide="package-open" style="width:22px;height:22px;"></i></div>
+            <div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">No projects yet</div>
+            <div style="font-size:12px;margin-bottom:12px;">Convert your first website URL into a signed Android APK.</div>
+            <button class="btn btn-primary btn-sm" onclick="startNewProject()">Create First App</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      const sorted = projectEntries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).slice(0, 4);
+      recentWrap.innerHTML = sorted.map(([id, proj]) => projectRowHtml(id, proj, true)).join('');
+      lucide.createIcons();
+    }
+
+    function projectRowHtml(id, proj, compact = false) {
+      const details = proj.appDetails || {};
+      const custom = proj.customization || {};
+      const name = details.appName || 'Untitled App';
+      const pkg = details.packageName || 'No package set';
+      const iconHtml = custom.iconBase64
+        ? `<img src="${escapeHtml(custom.iconBase64)}" alt="${escapeHtml(name)}" />`
+        : escapeHtml(name.charAt(0).toUpperCase());
+
+      return `
+        <div class="project-item">
+          <div class="project-left">
+            <div class="app-avatar">${iconHtml}</div>
+            <div style="min-width:0;">
+              <div class="truncate" style="font-weight:700;font-size:14px;">${escapeHtml(name)}</div>
+              <div class="truncate" style="font-size:12px;color:var(--text-secondary);">${escapeHtml(pkg)}</div>
+              <div style="margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                ${statusBadge(proj.lastBuildStatus)}
+                <span style="font-size:11px;color:var(--text-secondary);">${formatDate(proj.lastBuildAt || proj.updatedAt)}</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="btn btn-secondary btn-sm" onclick="openProject('${id}')">Open</button>
+            ${!compact ? `<button class="btn btn-danger btn-sm" onclick="confirmDeleteProject('${id}', '${escapeHtml(name)}')">Delete</button>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function renderProjectsPage() {
+      const q = (document.getElementById('projectSearchInput').value || '').toLowerCase();
+      const entries = Object.entries(state.projects)
+        .filter(([, p]) => {
+          const n = (p.appDetails?.appName || '').toLowerCase();
+          const pkg = (p.appDetails?.packageName || '').toLowerCase();
+          return n.includes(q) || pkg.includes(q);
+        })
+        .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+
+      const wrap = document.getElementById('allProjectsList');
+      if (entries.length === 0) {
+        wrap.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon"><i data-lucide="folder-x" style="width:22px;height:22px;"></i></div>
+            <div>No matching projects found.</div>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+      wrap.innerHTML = entries.map(([id, proj]) => projectRowHtml(id, proj, false)).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7. WORKFLOW: APP DETAILS -> CUSTOMIZE -> BUILD -> DOWNLOAD
+    // =========================================================================
+    function startNewProject() {
+      state.currentProjectId = null;
+      state.currentBuildId = null;
+      state.tempIconBase64 = null;
+      document.getElementById('editingProjectBadge').textContent = 'New Project';
+      document.getElementById('appUrl').value = '';
+      document.getElementById('ownerConfirm').checked = false;
+      document.getElementById('appName').value = '';
+      document.getElementById('packageName').value = '';
+      document.getElementById('packageName').disabled = false;
+      document.getElementById('packageLockWarning').classList.add('hidden');
+      document.getElementById('appVersion').value = '1.0.0';
+      document.getElementById('versionCode').value = '1';
+      document.getElementById('appDescription').value = '';
+      document.getElementById('appNameCount').textContent = '0';
+      document.getElementById('appDescCount').textContent = '0';
+      ['permCamera', 'permMic', 'permLocation', 'permNotifications', 'permFiles', 'permMedia'].forEach(id => {
+        document.getElementById(id).checked = false;
+      });
+      updateCustomIconPreview();
+      updateLivePreview();
+      navigateTo('app-details');
+    }
+
+    function openProject(projectId) {
+      const proj = state.projects[projectId];
+      if (!proj) return;
+      state.currentProjectId = projectId;
+      state.currentBuildId = proj.lastBuildId || null;
+
+      const d = proj.appDetails || {};
+      const c = proj.customization || {};
+      const w = proj.website || {};
+
+      document.getElementById('editingProjectBadge').textContent = 'Editing';
+      document.getElementById('appUrl').value = w.url || '';
+      document.getElementById('ownerConfirm').checked = Boolean(w.ownershipConfirmed);
+      document.getElementById('appName').value = d.appName || '';
+      document.getElementById('packageName').value = d.packageName || '';
+      const locked = proj.lastBuildStatus === 'completed';
+      document.getElementById('packageName').disabled = locked;
+      document.getElementById('packageLockWarning').classList.toggle('hidden', !locked);
+      document.getElementById('appVersion').value = d.appVersion || '1.0.0';
+      document.getElementById('versionCode').value = d.versionCode || 1;
+      document.getElementById('appCategory').value = d.category || 'Business';
+      document.getElementById('targetSdk').value = d.targetSdk || '34';
+      document.getElementById('appDescription').value = d.description || '';
+      document.getElementById('appNameCount').textContent = (d.appName || '').length;
+      document.getElementById('appDescCount').textContent = (d.description || '').length;
+
+      const perms = d.permissions || {};
+      document.getElementById('permCamera').checked = Boolean(perms.camera);
+      document.getElementById('permMic').checked = Boolean(perms.microphone);
+      document.getElementById('permLocation').checked = Boolean(perms.location);
+      document.getElementById('permNotifications').checked = Boolean(perms.notifications);
+      document.getElementById('permFiles').checked = Boolean(perms.fileSelection);
+      document.getElementById('permMedia').checked = Boolean(perms.mediaAccess);
+
+      state.tempIconBase64 = c.iconBase64 || null;
+      document.getElementById('splashShowLogo').checked = c.splashShowLogo !== false;
+      document.getElementById('splashBgColor').value = c.splashBgColor || '#080711';
+      document.getElementById('splashDuration').value = c.splashDuration || '2';
+      document.getElementById('appThemeMode').value = c.themeMode || 'dark';
+      document.getElementById('colorPrimary').value = c.primaryColor || '#8B35FF';
+      document.getElementById('colorSecondary').value = c.secondaryColor || '#D946EF';
+      document.getElementById('colorBg').value = c.bgColor || '#080711';
+      document.getElementById('colorText').value = c.textColor || '#FFFFFF';
+      document.getElementById('statusBarColor').value = c.statusBarColor || '#100C1C';
+      document.getElementById('navBarColor').value = c.navBarColor || '#080711';
+      document.getElementById('statusBarIcons').value = c.statusBarIcons || 'light';
+      document.getElementById('navBarIcons').value = c.navBarIcons || 'light';
+
+      updateCustomIconPreview();
+      updateLivePreview();
+      navigateTo('app-details');
+    }
+
+    document.getElementById('appName').addEventListener('input', (e) => {
+      document.getElementById('appNameCount').textContent = e.target.value.length;
+      updateLivePreview();
+    });
+    document.getElementById('appDescription').addEventListener('input', (e) => {
+      document.getElementById('appDescCount').textContent = e.target.value.length;
+    });
+
+    function validateAppDetails() {
+      let valid = true;
+      const urlVal = document.getElementById('appUrl').value.trim();
+      const nameVal = document.getElementById('appName').value.trim();
+      const pkgVal = document.getElementById('packageName').value.trim();
+      const ownerOk = document.getElementById('ownerConfirm').checked;
+      const verCode = parseInt(document.getElementById('versionCode').value, 10);
+
+      const errUrl = document.getElementById('errAppUrl');
+      const errName = document.getElementById('errAppName');
+      const errPkg = document.getElementById('errPackageName');
+      [errUrl, errName, errPkg].forEach(el => el.classList.add('hidden'));
+
+      try {
+        const parsed = new URL(urlVal);
+        if (parsed.protocol !== 'https:') throw new Error();
+      } catch {
+        errUrl.textContent = 'Please enter a valid HTTPS URL (e.g. https://example.com).';
+        errUrl.classList.remove('hidden');
+        valid = false;
+      }
+
+      if (!ownerOk) {
+        showToast('Please confirm website ownership/authorization.', 'error');
+        valid = false;
+      }
+
+      if (!nameVal || nameVal.length > 50) {
+        errName.textContent = 'App Name is required (max 50 characters).';
+        errName.classList.remove('hidden');
+        valid = false;
+      }
+
+      if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(pkgVal)) {
+        errPkg.textContent = 'Use a valid Android package name (e.g. com.example.myapp).';
+        errPkg.classList.remove('hidden');
+        valid = false;
+      }
+
+      if (!Number.isInteger(verCode) || verCode < 1) {
+        showToast('Version Code must be a positive integer.', 'error');
+        valid = false;
+      }
+
+      return valid;
+    }
+
+    async function saveProjectDraft(silent = false) {
+      if (!state.user) return null;
+      const urlVal = document.getElementById('appUrl').value.trim();
+      const nameVal = document.getElementById('appName').value.trim() || 'Untitled App';
+      const pkgVal = document.getElementById('packageName').value.trim();
+      const now = Date.now();
+
+      const payload = {
+        website: {
+          url: urlVal,
+          ownershipConfirmed: document.getElementById('ownerConfirm').checked
+        },
+        appDetails: {
+          appName: nameVal,
+          packageName: pkgVal,
+          appVersion: document.getElementById('appVersion').value.trim() || '1.0.0',
+          versionCode: parseInt(document.getElementById('versionCode').value, 10) || 1,
+          category: document.getElementById('appCategory').value,
+          targetSdk: document.getElementById('targetSdk').value,
+          minSdk: document.getElementById('minSdk').value,
+          orientation: document.getElementById('advOrientation').value,
+          fullScreen: document.getElementById('advFullScreen').checked,
+          showStatusBar: document.getElementById('advStatusBar').checked,
+          edgeToEdge: document.getElementById('advEdgeToEdge').checked,
+          description: document.getElementById('appDescription').value.trim(),
+          permissions: {
+            internet: true,
+            camera: document.getElementById('permCamera').checked,
+            microphone: document.getElementById('permMic').checked,
+            location: document.getElementById('permLocation').checked,
+            notifications: document.getElementById('permNotifications').checked,
+            fileSelection: document.getElementById('permFiles').checked,
+            mediaAccess: document.getElementById('permMedia').checked
+          }
+        },
+        updatedAt: now
+      };
+
+      if (!state.currentProjectId) {
+        const ref = db.ref('projects/' + state.user.uid).push();
+        state.currentProjectId = ref.key;
+        payload.createdAt = now;
+        payload.lastBuildStatus = 'draft';
+        await ref.set(payload);
+      } else {
+        await db.ref(`projects/${state.user.uid}/${state.currentProjectId}`).update(payload);
+      }
+
+      if (!silent) showToast('Project draft saved.', 'success');
+      return state.currentProjectId;
+    }
+
+    async function goToCustomize() {
+      if (!validateAppDetails()) return;
+      await saveProjectDraft(true);
+      updateLivePreview();
+      navigateTo('customize');
+    }
+
+    // Icon Upload
+    document.getElementById('iconFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!['image/png', 'image/jpeg'].includes(file.type)) {
+        return showToast('Only PNG or JPEG icons are supported.', 'error');
+      }
+      if (file.size > 512 * 1024) {
+        return showToast('Icon must be smaller than 512KB.', 'error');
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.tempIconBase64 = reader.result;
+        updateCustomIconPreview();
+        updateLivePreview();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function removeAppIcon() {
+      state.tempIconBase64 = null;
+      document.getElementById('iconFileInput').value = '';
+      updateCustomIconPreview();
+      updateLivePreview();
+    }
+
+    function updateCustomIconPreview() {
+      const el = document.getElementById('customIconPreview');
+      const name = document.getElementById('appName').value.trim() || 'W';
+      el.innerHTML = state.tempIconBase64
+        ? `<img src="${escapeHtml(state.tempIconBase64)}" alt="Icon" />`
+        : escapeHtml(name.charAt(0).toUpperCase());
+    }
+
+    function updateLivePreview() {
+      const splashBg = document.getElementById('splashBgColor').value;
+      const primary = document.getElementById('colorPrimary').value;
+      const secondary = document.getElementById('colorSecondary').value;
+      const bg = document.getElementById('colorBg').value;
+      const text = document.getElementById('colorText').value;
+      const sbColor = document.getElementById('statusBarColor').value;
+      const nbColor = document.getElementById('navBarColor').value;
+      const sbIcons = document.getElementById('statusBarIcons').value;
+      const nbIcons = document.getElementById('navBarIcons').value;
+      const showLogo = document.getElementById('splashShowLogo').checked;
+
+      document.getElementById('lblSplashBg').textContent = splashBg;
+      document.getElementById('lblColorPrimary').textContent = primary;
+      document.getElementById('lblColorSecondary').textContent = secondary;
+      document.getElementById('lblColorBg').textContent = bg;
+      document.getElementById('lblColorText').textContent = text;
+
+      const sb = document.getElementById('previewStatusBar');
+      sb.style.background = sbColor;
+      sb.style.color = sbIcons === 'light' ? '#FFFFFF' : '#111111';
+
+      const nb = document.getElementById('previewNavBar');
+      nb.style.background = nbColor;
+      nb.style.color = nbIcons === 'light' ? '#FFFFFF' : '#111111';
+
+      const screen = document.getElementById('previewScreen');
+      screen.style.background = splashBg || bg;
+      screen.style.color = text;
+
+      const logo = document.getElementById('previewSplashLogo');
+      logo.classList.toggle('hidden', !showLogo);
+      const appName = document.getElementById('appName').value.trim() || 'My App';
+      logo.innerHTML = state.tempIconBase64
+        ? `<img src="${escapeHtml(state.tempIconBase64)}" alt="Logo" />`
+        : escapeHtml(appName.charAt(0).toUpperCase());
+
+      document.getElementById('previewAppName').textContent = appName;
+      document.getElementById('previewUrlText').textContent = document.getElementById('appUrl').value.trim() || 'https://example.com';
+      document.getElementById('previewLoaderPill').style.background = `linear-gradient(90deg, ${primary}, ${secondary})`;
+    }
+
+    async function saveCustomization(silent = false) {
+      if (!state.user || !state.currentProjectId) {
+        await saveProjectDraft(true);
+      }
+      const customization = {
+        iconBase64: state.tempIconBase64 || '',
+        splashShowLogo: document.getElementById('splashShowLogo').checked,
+        splashBgColor: document.getElementById('splashBgColor').value,
+        splashDuration: document.getElementById('splashDuration').value,
+        themeMode: document.getElementById('appThemeMode').value,
+        primaryColor: document.getElementById('colorPrimary').value,
+        secondaryColor: document.getElementById('colorSecondary').value,
+        bgColor: document.getElementById('colorBg').value,
+        textColor: document.getElementById('colorText').value,
+        statusBarColor: document.getElementById('statusBarColor').value,
+        navBarColor: document.getElementById('navBarColor').value,
+        statusBarIcons: document.getElementById('statusBarIcons').value,
+        navBarIcons: document.getElementById('navBarIcons').value
+      };
+      await db.ref(`projects/${state.user.uid}/${state.currentProjectId}`).update({
+        customization,
+        updatedAt: Date.now()
+      });
+      if (!silent) showToast('Customization saved.', 'success');
+    }
+
+    async function goToBuildCenter() {
+      await saveCustomization(true);
+      renderBuildSummary();
+      renderActiveBuildCard();
+      navigateTo('build');
+    }
+
+    function renderBuildSummary() {
+      const proj = state.projects[state.currentProjectId] || {};
+      const d = proj.appDetails || {};
+      const c = proj.customization || {};
+      const w = proj.website || {};
+      document.getElementById('buildSummaryContent').innerHTML = `
+        <div><span style="color:var(--text-secondary);">App Name:</span><br><strong>${escapeHtml(d.appName || '—')}</strong></div>
+        <div><span style="color:var(--text-secondary);">Package:</span><br><strong>${escapeHtml(d.packageName || '—')}</strong></div>
+        <div><span style="color:var(--text-secondary);">Version:</span><br><strong>${escapeHtml(d.appVersion || '1.0.0')} (${escapeHtml(d.versionCode || 1)})</strong></div>
+        <div><span style="color:var(--text-secondary);">Theme:</span><br><strong>${escapeHtml((c.themeMode || 'dark').toUpperCase())}</strong></div>
+        <div style="grid-column:1/-1;"><span style="color:var(--text-secondary);">Website URL:</span><br><strong>${escapeHtml(w.url || '—')}</strong></div>
+      `;
+    }
+
+    function selectSigningMethod(method) {
+      document.getElementById('signSystem').checked = method === 'system';
+      document.getElementById('signCustom').checked = method === 'custom';
+      document.getElementById('customKeystoreFields').classList.toggle('hidden', method !== 'custom');
+    }
+
+    async function startApkBuild() {
+      if (!state.user || !state.currentProjectId) return;
+      if (state.settings?.maintenance?.enabled) {
+        return showToast('Platform is in maintenance mode.', 'error');
+      }
+      if (!document.getElementById('buildConfirmCheck').checked) {
+        return showToast('Please confirm the build summary before starting.', 'error');
+      }
+
+      const signingMethod = document.getElementById('signCustom').checked ? 'custom' : 'system';
+      if (signingMethod === 'custom') {
+        const ksFile = document.getElementById('keystoreFile').files[0];
+        const alias = document.getElementById('keystoreAlias').value.trim();
+        const ksPass = document.getElementById('keystorePass').value;
+        const kPass = document.getElementById('keyPass').value;
+        if (!ksFile || !alias || !ksPass || !kPass) {
+          return showToast('Please complete all Custom Keystore fields.', 'error');
+        }
+        // Security: Never store plain-text keystore passwords in RTDB
+      }
+
+      const plan = (state.userProfile?.membership?.plan || 'free').toLowerCase();
+      const queueType = plan === 'premium' ? 'premium' : 'free';
+      const now = Date.now();
+      const proj = state.projects[state.currentProjectId];
+
+      const buildRef = db.ref('builds').push();
+      const buildId = buildRef.key;
+
+      const buildRecord = {
+        buildId,
+        userId: state.user.uid,
+        projectId: state.currentProjectId,
+        appName: proj.appDetails?.appName || 'Untitled',
+        packageName: proj.appDetails?.packageName || '',
+        appVersion: proj.appDetails?.appVersion || '1.0.0',
+        versionCode: proj.appDetails?.versionCode || 1,
+        signingMethod,
+        queueType,
+        outputType: 'apk',
+        status: 'waiting',
+        logs: `[${new Date(now).toISOString()}] Build queued in ${queueType.toUpperCase()} queue. Waiting for Android Build Worker...`,
+        createdAt: now
+      };
+
+      await buildRef.set(buildRecord);
+      await db.ref(`buildQueue/${queueType}/${buildId}`).set({
+        buildId,
+        userId: state.user.uid,
+        projectId: state.currentProjectId,
+        createdAt: now
+      });
+      await db.ref(`buildHistory/${state.user.uid}/${buildId}`).set(buildRecord);
+      await db.ref(`projects/${state.user.uid}/${state.currentProjectId}`).update({
+        lastBuildId: buildId,
+        lastBuildStatus: 'waiting',
+        lastBuildAt: now
+      });
+
+      state.currentBuildId = buildId;
+      renderActiveBuildCard();
+      showToast('Build request queued!', 'success');
+    }
+
+    function renderActiveBuildCard() {
+      const card = document.getElementById('activeBuildCard');
+      const build = state.currentBuildId ? state.builds[state.currentBuildId] : null;
+      if (!build) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+
+      const badge = document.getElementById('activeBuildBadge');
+      badge.outerHTML = `<span id="activeBuildBadge">${statusBadge(build.status)}</span>`;
+
+      document.getElementById('activeBuildMeta').innerHTML = `
+        Queue: <strong>${escapeHtml((build.queueType || 'free').toUpperCase())}</strong> •
+        Output: <strong>APK</strong> •
+        Queued: <strong>${formatDate(build.createdAt)}</strong>
+        ${build.errorReason ? `<div style="color:var(--error);margin-top:6px;">Reason: ${escapeHtml(build.errorReason)}</div>` : ''}
+      `;
+      document.getElementById('activeBuildLogs').textContent = build.logs || 'Waiting for worker...';
+
+      document.getElementById('cancelBuildBtn').classList.toggle('hidden', build.status !== 'waiting');
+      document.getElementById('retryBuildBtn').classList.toggle('hidden', build.status !== 'failed');
+      document.getElementById('goDownloadBtn').classList.toggle('hidden', build.status !== 'completed');
+    }
+
+    async function cancelActiveBuild() {
+      if (!state.user || !state.currentBuildId) return;
+      const build = state.builds[state.currentBuildId];
+      if (!build || build.status !== 'waiting') return;
+      await db.ref(`buildQueue/${build.queueType || 'free'}/${state.currentBuildId}`).remove();
+      await db.ref(`buildHistory/${state.user.uid}/${state.currentBuildId}`).update({ status: 'cancelled' });
+      await db.ref(`projects/${state.user.uid}/${build.projectId}`).update({ lastBuildStatus: 'cancelled' });
+      showToast('Build cancelled.');
+    }
+
+    async function retryActiveBuild() {
+      await startApkBuild();
+    }
+
+    function renderDownloadPage() {
+      const wrap = document.getElementById('downloadContainer');
+      const build = state.currentBuildId ? state.builds[state.currentBuildId] : null;
+
+      if (!build || build.status !== 'completed' || !build.downloadUrl) {
+        wrap.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon"><i data-lucide="package-search" style="width:24px;height:24px;"></i></div>
+            <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">No Completed APK Available</div>
+            <div style="font-size:13px;margin-bottom:14px;">An authenticated APK download will appear here once the Android Build Worker completes compilation and signing.</div>
+            <button class="btn btn-secondary btn-sm" onclick="navigateTo('build')">Back to Build Center</button>
+          </div>`;
+      } else {
+        wrap.innerHTML = `
+          <div style="text-align:center;padding:12px 0;">
+            <div class="empty-icon" style="background:rgba(34,197,94,0.14);border-color:rgba(34,197,94,0.4);color:var(--success);">
+              <i data-lucide="check-circle-2" style="width:26px;height:26px;"></i>
+            </div>
+            <h2 style="margin:0 0 4px;">Build Completed</h2>
+            <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;">${escapeHtml(build.appName)} (${escapeHtml(build.packageName)}) • v${escapeHtml(build.appVersion)}</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;text-align:left;background:var(--bg-secondary);padding:12px;border-radius:10px;border:1px solid var(--border);margin-bottom:16px;font-size:12px;">
+              <div><span style="color:var(--text-secondary);">File:</span><br><strong>${escapeHtml(build.apkFileName || 'app-release.apk')}</strong></div>
+              <div><span style="color:var(--text-secondary);">Size:</span><br><strong>${escapeHtml(build.apkFileSize || '—')}</strong></div>
+              <div><span style="color:var(--text-secondary);">Signing:</span><br><strong>Verified (${escapeHtml(build.signingMethod || 'system')})</strong></div>
+              <div><span style="color:var(--text-secondary);">Built:</span><br><strong>${formatDate(build.completedAt || build.createdAt)}</strong></div>
+            </div>
+            <a href="${escapeHtml(build.downloadUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-block">
+              <i data-lucide="download" style="width:18px;height:18px;"></i> Download APK
+            </a>
+          </div>`;
+      }
+
+      const histWrap = document.getElementById('projectBuildHistoryList');
+      const hist = Object.values(state.builds)
+        .filter(b => !state.currentProjectId || b.projectId === state.currentProjectId)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      if (hist.length === 0) {
+        histWrap.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;">No build history recorded yet.</div>';
+      } else {
+        histWrap.innerHTML = hist.map(b => `
+          <div class="project-item">
+            <div>
+              <div style="font-weight:600;font-size:13px;">${escapeHtml(b.appName)} v${escapeHtml(b.appVersion)}</div>
+              <div style="font-size:11px;color:var(--text-secondary);">${formatDate(b.createdAt)} • ${escapeHtml((b.queueType || 'free').toUpperCase())}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${statusBadge(b.status)}
+              ${b.status === 'completed' && b.downloadUrl ? `<a href="${escapeHtml(b.downloadUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">APK</a>` : ''}
+            </div>
+          </div>`).join('');
+      }
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 8. NOTIFICATIONS, PROFILE, SUPPORT & MODALS
+    // =========================================================================
+    function renderNotifications() {
+      const entries = Object.entries(state.notifications).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+      const unread = entries.filter(([, n]) => !n.read).length;
+      const badge = document.getElementById('notifBadge');
+      badge.textContent = unread;
+      badge.classList.toggle('hidden', unread === 0);
+
+      const wrap = document.getElementById('notificationsList');
+      if (entries.length === 0) {
+        wrap.innerHTML = '<div class="empty-state">No notifications yet.</div>';
+        return;
+      }
+      wrap.innerHTML = entries.map(([id, n]) => `
+        <div class="project-item" style="opacity:${n.read ? '0.72' : '1'};">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${escapeHtml(n.title || n.type)} ${!n.read ? '<span class="badge badge-purple">New</span>' : ''}</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(n.message)}</div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">${formatDate(n.createdAt)}</div>
+          </div>
+          ${!n.read ? `<button class="btn btn-secondary btn-sm" onclick="markNotifRead('${id}')">Read</button>` : ''}
+        </div>`).join('');
+    }
+
+    async function markNotifRead(id) {
+      if (!state.user) return;
+      await db.ref(`notifications/${state.user.uid}/${id}/read`).set(true);
+    }
+
+    async function markAllNotificationsRead() {
+      if (!state.user) return;
+      const updates = {};
+      Object.keys(state.notifications).forEach(id => { updates[id + '/read'] = true; });
+      if (Object.keys(updates).length) {
+        await db.ref('notifications/' + state.user.uid).update(updates);
+      }
+    }
+
+    async function updateProfileName() {
+      const name = document.getElementById('profileFullNameInput').value.trim();
+      if (!name || !state.user) return;
+      await state.user.updateProfile({ displayName: name });
+      await db.ref(`users/${state.user.uid}/profile/fullName`).set(name);
+      showToast('Profile name updated.', 'success');
+    }
+
+    document.getElementById('profilePhotoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file || !state.user) return;
+      if (file.size > 300 * 1024) return showToast('Photo must be under 300KB.', 'error');
+      const reader = new FileReader();
+      reader.onload = async () => {
+        await db.ref(`users/${state.user.uid}/profile/photoBase64`).set(reader.result);
+        showToast('Profile photo updated.', 'success');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function sendPasswordResetFromProfile() {
+      if (!state.user?.email) return;
+      await auth.sendPasswordResetEmail(state.user.email);
+      showToast('Password reset email sent to ' + state.user.email, 'success');
+    }
+
+    async function logoutUser() {
+      await auth.signOut();
+    }
+
+    // Support
+    function populateSupportProjectSelect() {
+      const sel = document.getElementById('supProject');
+      const opts = ['<option value="">None</option>'];
+      Object.entries(state.projects).forEach(([id, p]) => {
+        opts.push(`<option value="${id}">${escapeHtml(p.appDetails?.appName || 'Untitled')}</option>`);
+      });
+      sel.innerHTML = opts.join('');
+    }
+
+    document.getElementById('supportForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.user) return;
+      const ticket = {
+        subject: document.getElementById('supSubject').value.trim(),
+        category: document.getElementById('supCategory').value,
+        projectId: document.getElementById('supProject').value,
+        description: document.getElementById('supDesc').value.trim(),
+        status: 'Open',
+        createdAt: Date.now()
+      };
+      await db.ref('support/' + state.user.uid).push(ticket);
+      e.target.reset();
+      showToast('Support ticket submitted.', 'success');
+    });
+
+    function renderSupportTickets() {
+      const wrap = document.getElementById('supportTicketsList');
+      const entries = Object.values(state.tickets).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (entries.length === 0) {
+        wrap.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;">No support tickets submitted.</div>';
+        return;
+      }
+      wrap.innerHTML = entries.map(t => `
+        <div class="project-item">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${escapeHtml(t.subject)}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(t.category)} • ${formatDate(t.createdAt)}</div>
+          </div>
+          <span class="badge badge-purple">${escapeHtml(t.status || 'Open')}</span>
+        </div>`).join('');
+    }
+
+    // Modal Helpers
+    let modalAction = null;
+    function openModal(title, body, onConfirm) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').textContent = body;
+      modalAction = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      modalAction = null;
+    }
+    document.getElementById('modalConfirmBtn').onclick = async () => {
+      if (modalAction) await modalAction();
+      closeModal();
+    };
+
+    function confirmDeleteProject(id, name) {
+      openModal('Delete Project', `Are you sure you want to permanently delete "${name}"?`, async () => {
+        await db.ref(`projects/${state.user.uid}/${id}`).remove();
+        if (state.currentProjectId === id) state.currentProjectId = null;
+        showToast('Project deleted.', 'success');
+      });
+    }
+
+    function openDeleteAccountModal() {
+      openModal('Delete Account', 'This will permanently delete your profile, projects, and account access. Continue?', async () => {
+        try {
+          const uid = state.user.uid;
+          await db.ref('projects/' + uid).remove();
+          await db.ref('users/' + uid).remove();
+          await state.user.delete();
+          showToast('Account deleted.');
+        } catch (err) {
+          showToast('Please re-login before deleting your account for security.', 'error');
+        }
+      });
+    }
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
