@@ -1,88 +1,319 @@
+
 name: WAB Android APK Build
 
 on:
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
-    inputs:
-      website_url:
-        description: "HTTPS Website URL"
-        required: true
-        type: string
-      app_name:
-        description: "Application Name"
-        required: true
-        type: string
-      package_name:
-        description: "Android Package Name"
-        required: true
-        type: string
-      version_name:
-        description: "App Version"
-        required: true
-        default: "1.0.0"
-        type: string
-      version_code:
-        description: "Version Code"
-        required: true
-        default: "1"
-        type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: wab-apk-worker
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Firebase Admin SDK
+        run: npm install --no-save firebase-admin@13
+
+      - name: Claim Firebase Build Request
+        id: claim
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_DATABASE_URL: https://talegram-bot-4ae42-default-rtdb.firebaseio.com
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const admin = require('firebase-admin');
+
+          async function main() {
+            if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+              throw new Error('FIREBASE_SERVICE_ACCOUNT secret is missing.');
+            }
+
+            const serviceAccount =
+              JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+
+            admin.initializeApp({
+              credential: admin.credential.cert(serviceAccount),
+              databaseURL: process.env.FIREBASE_DATABASE_URL
+            });
+
+            const db = admin.database();
+            const queues = [];
+
+            for (const queueType of ['free', 'premium']) {
+              const snap = await db.ref(`buildQueue/${queueType}`)
+                .orderByChild('createdAt')
+                .limitToFirst(25)
+                .once('value');
+
+              snap.forEach(child => {
+                queues.push({
+                  queueType,
+                  key: child.key,
+                  data: child.val() || {}
+                });
+              });
+            }
+
+            queues.sort((a, b) =>
+              (a.data.createdAt || 0) - (b.data.createdAt || 0)
+            );
+
+            let selected = null;
+
+            for (const item of queues) {
+              const buildId = item.data.buildId || item.key;
+              if (!buildId) continue;
+
+              const claim = await db.ref(`builds/${buildId}/status`)
+                .transaction(value =>
+                  value === 'waiting' ? 'processing' : undefined
+                );
+
+              if (claim.committed) {
+                selected = { ...item, buildId };
+                break;
+              }
+            }
+
+            if (!selected) {
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            const { buildId, queueType, key } = selected;
+
+            const buildSnap = await db.ref(`builds/${buildId}`)
+              .once('value');
+            const build = buildSnap.val() || {};
+
+            const userId = build.userId || selected.data.userId;
+            const projectId = build.projectId || selected.data.projectId;
+
+            if (!userId || !projectId) {
+              throw new Error('Build request is missing userId or projectId.');
+            }
+
+            const projectSnap = await db
+              .ref(`projects/${userId}/${projectId}`)
+              .once('value');
+
+            const project = projectSnap.val() || {};
+
+            const fail = async message => {
+              const now = Date.now();
+              const failed = {
+                status: 'failed',
+                error: message,
+                completedAt: now,
+                logs: `[${new Date(now).toISOString()}] ${message}`
+              };
+
+              const patch = {};
+              patch[`builds/${buildId}`] = { ...build, ...failed };
+              patch[`buildHistory/${userId}/${buildId}`] =
+                { ...build, ...failed };
+              patch[`projects/${userId}/${projectId}/lastBuildStatus`] =
+                'failed';
+              patch[`buildQueue/${queueType}/${key}`] = null;
+
+              await db.ref().update(patch);
+            };
+
+            const websiteUrl = project.website?.url || '';
+            const appName =
+              build.appName || project.appDetails?.appName || 'WAB App';
+            const packageName =
+              build.packageName || project.appDetails?.packageName || '';
+            const versionName =
+              build.appVersion || project.appDetails?.appVersion || '1.0.0';
+            const versionCode = Number(
+              build.versionCode || project.appDetails?.versionCode || 1
+            );
+
+            let parsedUrl;
+
+            try {
+              parsedUrl = new URL(websiteUrl);
+            } catch {
+              await fail('Invalid website URL.');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            if (parsedUrl.protocol !== 'https:') {
+              await fail('Website must use HTTPS.');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName)) {
+              await fail('Invalid Android package name.');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            if (!/^[A-Za-z0-9._+-]+$/.test(versionName)) {
+              await fail('Invalid application version name.');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            if (!Number.isSafeInteger(versionCode) || versionCode < 1) {
+              await fail('Invalid Android version code.');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            if ((build.signingMethod || 'system') !== 'system') {
+              await fail(
+                'Custom keystore signing is not configured. Select System Signing.'
+              );
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                'has_build=false\n'
+              );
+              await admin.app().delete();
+              return;
+            }
+
+            const now = Date.now();
+            const processing = {
+              status: 'processing',
+              logs: `[${new Date(now).toISOString()}] Android build started.`
+            };
+
+            const patch = {};
+            patch[`builds/${buildId}/logs`] = processing.logs;
+            patch[`buildHistory/${userId}/${buildId}/status`] = 'processing';
+            patch[`buildHistory/${userId}/${buildId}/logs`] = processing.logs;
+            patch[`projects/${userId}/${projectId}/lastBuildStatus`] =
+              'processing';
+
+            await db.ref().update(patch);
+
+            const outputs = {
+              has_build: 'true',
+              build_id: buildId,
+              user_id: userId,
+              project_id: projectId,
+              queue_type: queueType,
+              queue_key: key,
+              website_url: websiteUrl,
+              app_name: appName,
+              package_name: packageName,
+              version_name: versionName,
+              version_code: String(versionCode)
+            };
+
+            for (const [name, value] of Object.entries(outputs)) {
+              const safe = String(value).replace(/[\r\n]/g, ' ');
+              fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                `${name}=${safe}\n`
+              );
+            }
+
+            await admin.app().delete();
+          }
+
+          main().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
+
       - name: Setup Java
+        if: steps.claim.outputs.has_build == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Setup Android SDK
+        if: steps.claim.outputs.has_build == 'true'
         uses: android-actions/setup-android@v3
 
-      - name: Install SDK
+      - name: Install Android SDK
+        if: steps.claim.outputs.has_build == 'true'
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Validate Inputs
+      - name: Generate Android WebView Project
+        if: steps.claim.outputs.has_build == 'true'
         env:
-          WEBSITE_URL: ${{ inputs.website_url }}
-          PACKAGE_NAME: ${{ inputs.package_name }}
+          WEBSITE_URL: ${{ steps.claim.outputs.website_url }}
+          APP_NAME: ${{ steps.claim.outputs.app_name }}
+          PACKAGE_NAME: ${{ steps.claim.outputs.package_name }}
+          VERSION_NAME: ${{ steps.claim.outputs.version_name }}
+          VERSION_CODE: ${{ steps.claim.outputs.version_code }}
         run: |
-          python3 - <<'PY'
-          import os,re
-          from urllib.parse import urlparse
+          python3 <<'PY'
+          import os, re, html, pathlib, json
 
-          u=urlparse(os.environ["WEBSITE_URL"])
-          if u.scheme != "https" or not u.netloc:
-              raise SystemExit("A valid HTTPS URL is required")
+          url = os.environ['WEBSITE_URL']
+          app_name = os.environ['APP_NAME']
+          package = os.environ['PACKAGE_NAME']
+          version_name = os.environ['VERSION_NAME']
+          version_code = int(os.environ['VERSION_CODE'])
 
-          p=os.environ["PACKAGE_NAME"]
-          if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+",p):
-              raise SystemExit("Invalid Android package name")
-          PY
+          if not url.startswith('https://'):
+              raise SystemExit('HTTPS URL required')
 
-      - name: Generate Android Project
-        env:
-          WEBSITE_URL: ${{ inputs.website_url }}
-          APP_NAME: ${{ inputs.app_name }}
-          PACKAGE_NAME: ${{ inputs.package_name }}
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: |
-          mkdir -p app/src/main/java
+          if not re.fullmatch(
+              r'[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+',
+              package
+          ):
+              raise SystemExit('Invalid package name')
 
-          PACKAGE_PATH=$(echo "$PACKAGE_NAME" | tr '.' '/')
-          mkdir -p "app/src/main/java/$PACKAGE_PATH"
+          if not re.fullmatch(r'[A-Za-z0-9._+-]+', version_name):
+              raise SystemExit('Invalid version name')
 
-          cat > settings.gradle <<'EOF'
+          package_path = package.replace('.', '/')
+          java_dir = pathlib.Path('app/src/main/java') / package_path
+          java_dir.mkdir(parents=True, exist_ok=True)
+
+          pathlib.Path('settings.gradle').write_text("""
           pluginManagement {
               repositories {
                   google()
@@ -99,38 +330,39 @@ jobs:
           }
           rootProject.name = "WAB"
           include(":app")
-          EOF
+          """)
 
-          cat > build.gradle <<'EOF'
+          pathlib.Path('build.gradle').write_text("""
           plugins {
               id 'com.android.application' version '8.7.3' apply false
           }
-          EOF
+          """)
 
-          cat > app/build.gradle <<'EOF'
-          plugins {
+          pathlib.Path('app/build.gradle').write_text(f"""
+          plugins {{
               id 'com.android.application'
-          }
+          }}
 
-          android {
-              namespace System.getenv("PACKAGE_NAME")
+          android {{
+              namespace '{package}'
               compileSdk 35
 
-              defaultConfig {
-                  applicationId System.getenv("PACKAGE_NAME")
+              defaultConfig {{
+                  applicationId '{package}'
                   minSdk 23
                   targetSdk 35
-                  versionCode Integer.parseInt(System.getenv("VERSION_CODE"))
-                  versionName System.getenv("VERSION_NAME")
-              }
-          }
-          EOF
+                  versionCode {version_code}
+                  versionName '{version_name}'
+              }}
+          }}
+          """)
 
-          cat > app/src/main/AndroidManifest.xml <<EOF
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          safe_name = html.escape(app_name, quote=True)
+
+          manifest = f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
               <application
-                  android:label="${APP_NAME}"
+                  android:label="{safe_name}"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="false">
                   <activity
@@ -143,45 +375,228 @@ jobs:
                   </activity>
               </application>
           </manifest>
-          EOF
+          """
 
-          cat > "app/src/main/java/$PACKAGE_PATH/MainActivity.java" <<EOF
-          package ${PACKAGE_NAME};
+          pathlib.Path('app/src/main/AndroidManifest.xml').write_text(manifest)
+
+          java_url = json.dumps(url)
+
+          java_code = f"""
+          package {package};
 
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
 
-          public class MainActivity extends Activity {
+          public class MainActivity extends Activity {{
               @Override
-              protected void onCreate(Bundle savedInstanceState) {
+              protected void onCreate(Bundle savedInstanceState) {{
                   super.onCreate(savedInstanceState);
 
                   WebView web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
-                  web.getSettings().setDomStorageEnabled(true);
+                  WebSettings settings = web.getSettings();
+
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+
                   web.setWebViewClient(new WebViewClient());
                   web.setWebChromeClient(new WebChromeClient());
 
                   setContentView(web);
-                  web.loadUrl("${WEBSITE_URL}");
-              }
-          }
-          EOF
+                  web.loadUrl({java_url});
+              }}
+          }}
+          """
+
+          (java_dir / 'MainActivity.java').write_text(java_code)
+          PY
 
       - name: Setup Gradle
+        if: steps.claim.outputs.has_build == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
       - name: Build APK
+        if: steps.claim.outputs.has_build == 'true'
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Prepare APK
+        if: steps.claim.outputs.has_build == 'true'
+        id: apk
+        env:
+          PACKAGE_NAME: ${{ steps.claim.outputs.package_name }}
+          VERSION_NAME: ${{ steps.claim.outputs.version_name }}
+          BUILD_ID: ${{ steps.claim.outputs.build_id }}
+        run: |
+          APK_SOURCE=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+
+          if [ -z "$APK_SOURCE" ]; then
+            echo "APK file not found."
+            exit 1
+          fi
+
+          APK_NAME="WAB-${PACKAGE_NAME##*.}-${VERSION_NAME}-${BUILD_ID}.apk"
+
+          cp "$APK_SOURCE" "$APK_NAME"
+
+          APK_SIZE=$(stat -c%s "$APK_NAME")
+
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Public APK Release
+        if: steps.claim.outputs.has_build == 'true'
+        uses: softprops/action-gh-release@v2
         with:
-          name: WAB-Android-APK
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          tag_name: wab-apk-${{ steps.claim.outputs.build_id }}
+          name: WAB APK - ${{ steps.claim.outputs.app_name }}
+          body: |
+            WAB Android APK Build
+
+            Build ID: ${{ steps.claim.outputs.build_id }}
+
+            This APK is debug-signed and intended for testing and direct installation.
+          files: ${{ steps.apk.outputs.apk_name }}
+          draft: false
+          prerelease: false
+          make_latest: false
+
+      - name: Update Firebase After Success
+        if: success() && steps.claim.outputs.has_build == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_DATABASE_URL: https://talegram-bot-4ae42-default-rtdb.firebaseio.com
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BUILD_ID: ${{ steps.claim.outputs.build_id }}
+          USER_ID: ${{ steps.claim.outputs.user_id }}
+          PROJECT_ID: ${{ steps.claim.outputs.project_id }}
+          QUEUE_TYPE: ${{ steps.claim.outputs.queue_type }}
+          QUEUE_KEY: ${{ steps.claim.outputs.queue_key }}
+          APK_NAME: ${{ steps.apk.outputs.apk_name }}
+          APK_SIZE: ${{ steps.apk.outputs.apk_size }}
+        run: |
+          node <<'NODE'
+          const admin = require('firebase-admin');
+
+          async function main() {
+            const serviceAccount =
+              JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+
+            admin.initializeApp({
+              credential: admin.credential.cert(serviceAccount),
+              databaseURL: process.env.FIREBASE_DATABASE_URL
+            });
+
+            const db = admin.database();
+
+            const {
+              BUILD_ID, USER_ID, PROJECT_ID, QUEUE_TYPE,
+              QUEUE_KEY, APK_NAME, APK_SIZE, GITHUB_REPOSITORY
+            } = process.env;
+
+            const tag = `wab-apk-${BUILD_ID}`;
+
+            const downloadUrl =
+              `https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${encodeURIComponent(APK_NAME)}`;
+
+            const now = Date.now();
+
+            const oldSnap = await db.ref(`builds/${BUILD_ID}`).once('value');
+            const oldBuild = oldSnap.val() || {};
+
+            const completed = {
+              ...oldBuild,
+              status: 'completed',
+              downloadUrl,
+              apkFileName: APK_NAME,
+              apkFileSize: `${APK_SIZE} bytes`,
+              releaseTag: tag,
+              completedAt: now,
+              logs: `[${new Date(now).toISOString()}] APK successfully published.`
+            };
+
+            const patch = {};
+
+            patch[`builds/${BUILD_ID}`] = completed;
+            patch[`buildHistory/${USER_ID}/${BUILD_ID}`] = completed;
+
+            patch[`projects/${USER_ID}/${PROJECT_ID}/lastBuildStatus`] =
+              'completed';
+
+            patch[`buildQueue/${QUEUE_TYPE}/${QUEUE_KEY}`] = null;
+
+            await db.ref().update(patch);
+            await admin.app().delete();
+          }
+
+          main().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Update Firebase After Failure
+        if: failure() && steps.claim.outputs.has_build == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_DATABASE_URL: https://talegram-bot-4ae42-default-rtdb.firebaseio.com
+          BUILD_ID: ${{ steps.claim.outputs.build_id }}
+          USER_ID: ${{ steps.claim.outputs.user_id }}
+          PROJECT_ID: ${{ steps.claim.outputs.project_id }}
+          QUEUE_TYPE: ${{ steps.claim.outputs.queue_type }}
+          QUEUE_KEY: ${{ steps.claim.outputs.queue_key }}
+        run: |
+          node <<'NODE'
+          const admin = require('firebase-admin');
+
+          async function main() {
+            const serviceAccount =
+              JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+
+            admin.initializeApp({
+              credential: admin.credential.cert(serviceAccount),
+              databaseURL: process.env.FIREBASE_DATABASE_URL
+            });
+
+            const db = admin.database();
+
+            const {
+              BUILD_ID, USER_ID, PROJECT_ID, QUEUE_TYPE, QUEUE_KEY
+            } = process.env;
+
+            const now = Date.now();
+
+            const oldSnap = await db.ref(`builds/${BUILD_ID}`).once('value');
+            const oldBuild = oldSnap.val() || {};
+
+            const failed = {
+              ...oldBuild,
+              status: 'failed',
+              error: 'APK build failed. Check GitHub Actions logs.',
+              completedAt: now,
+              logs: `[${new Date(now).toISOString()}] APK build failed.`
+            };
+
+            const patch = {};
+
+            patch[`builds/${BUILD_ID}`] = failed;
+            patch[`buildHistory/${USER_ID}/${BUILD_ID}`] = failed;
+
+            patch[`projects/${USER_ID}/${PROJECT_ID}/lastBuildStatus`] =
+              'failed';
+
+            patch[`buildQueue/${QUEUE_TYPE}/${QUEUE_KEY}`] = null;
+
+            await db.ref().update(patch);
+            await admin.app().delete();
+          }
+
+          main().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
